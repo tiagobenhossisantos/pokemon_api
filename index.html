@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <title>Arena Pokémon - Qual é o Mais Forte?</title>
+  <style>
+    body { font-family: 'Segoe UI', sans-serif; background: #0f172a; color: #f8fafc; text-align: center; padding: 25px; }
+    h1 { color: #ef4444; margin-bottom: 5px; text-transform: uppercase; letter-spacing: 1px; }
+    .placar { font-size: 18px; margin-bottom: 25px; color: #cbd5e1; }
+    .arena { display: flex; justify-content: center; align-items: stretch; gap: 25px; flex-wrap: wrap; }
+    .card { background: #1e293b; border: 3px solid #334155; border-radius: 16px; width: 250px; padding: 20px; cursor: pointer; transition: 0.2s; display: flex; flex-direction: column; justify-content: space-between; }
+    .card:hover { transform: translateY(-6px); border-color: #ef4444; }
+    .card img { width: 160px; height: 160px; object-fit: contain; margin: 0 auto; }
+    .total-box { margin-top: 12px; font-size: 20px; font-weight: bold; color: #facc15; background: #0f172a; padding: 8px; border-radius: 8px; }
+    .detalhes { text-align: left; font-size: 13px; color: #94a3b8; margin-top: 12px; display: none; border-top: 1px solid #334155; padding-top: 10px; }
+    .detalhes div { display: flex; justify-content: space-between; margin: 3px 0; }
+    .vs { font-size: 28px; font-weight: bold; color: #ef4444; align-self: center; }
+    #mensagem { margin-top: 25px; font-size: 20px; font-weight: bold; min-height: 30px; }
+  </style>
+</head>
+<body>
+  <h1>Qual Pokémon é Mais Forte?</h1>
+  <div class="placar">Sequência de acertos: <strong id="pontos" style="color:#facc15; font-size: 22px;">0</strong></div>
+
+  <div class="arena" id="arena">
+    <p>Carregando Pokémon...</p>
+  </div>
+
+  <div id="mensagem"></div>
+
+  <script>
+    let poke1 = null;
+    let poke2 = null;
+    let pontos = 0;
+    let travado = false;
+
+    async function buscarPokemonAleatorio() {
+      const id = Math.floor(Math.random() * 649) + 1;
+      // CHAMADA DA API AQUI:
+      const res = await fetch(`https://pokeapi.co/api/v2/pokemon/${id}`);
+      const dados = await res.json();
+
+      // Soma os 6 atributos base (HP, Atk, Def, Sp.Atk, Sp.Def, Speed)
+      const totalStats = dados.stats.reduce((soma, item) => soma + item.base_stat, 0);
+
+      return {
+        nome: dados.name.toUpperCase(),
+        imagem: dados.sprites.other['official-artwork'].front_default,
+        total: totalStats,
+        stats: dados.stats
+      };
+    }
+
+    function gerarHtmlStats(stats) {
+      const nomes = {
+        'hp': 'HP',
+        'attack': 'Ataque',
+        'defense': 'Defesa',
+        'special-attack': 'Atq. Especial',
+        'special-defense': 'Def. Especial',
+        'speed': 'Velocidade'
+      };
+      return stats.map(s => `
+        <div>
+          <span>${nomes[s.stat.name] || s.stat.name}:</span>
+          <strong style="color:#f8fafc;">${s.base_stat}</strong>
+        </div>
+      `).join('');
+    }
+
+    async function novaRodada() {
+      travado = false;
+      document.getElementById('mensagem').innerText = "Buscando oponentes...";
+
+      poke1 = await buscarPokemonAleatorio();
+      poke2 = await buscarPokemonAleatorio();
+
+      document.getElementById('mensagem').innerText = "Clique no Pokémon com maior Poder Total!";
+
+      document.getElementById('arena').innerHTML = `
+        <div class="card" onclick="escolher(1)">
+          <div>
+            <img src="${poke1.imagem}" alt="${poke1.nome}">
+            <h3>${poke1.nome}</h3>
+          </div>
+          <div>
+            <div class="total-box" id="total1">Poder: ???</div>
+            <div class="detalhes" id="detalhes1">${gerarHtmlStats(poke1.stats)}</div>
+          </div>
+        </div>
+
+        <div class="vs">VS</div>
+
+        <div class="card" onclick="escolher(2)">
+          <div>
+            <img src="${poke2.imagem}" alt="${poke2.nome}">
+            <h3>${poke2.nome}</h3>
+          </div>
+          <div>
+            <div class="total-box" id="total2">Poder: ???</div>
+            <div class="detalhes" id="detalhes2">${gerarHtmlStats(poke2.stats)}</div>
+          </div>
+        </div>
+      `;
+    }
+
+    function escolher(opcao) {
+      if (travado) return;
+      travado = true;
+
+      document.getElementById('total1').innerText = `Poder: ${poke1.total}`;
+      document.getElementById('total2').innerText = `Poder: ${poke2.total}`;
+      document.getElementById('detalhes1').style.display = "block";
+      document.getElementById('detalhes2').style.display = "block";
+
+      const acertou = (opcao === 1 && poke1.total >= poke2.total) ||
+                      (opcao === 2 && poke2.total >= poke1.total);
+
+      const msg = document.getElementById('mensagem');
+      if (acertou) {
+        pontos++;
+        msg.innerText = "Acertou! Próxima batalha...";
+        msg.style.color = "#4ade80";
+      } else {
+        pontos = 0;
+        msg.innerText = "Errou! Sequência zerada.";
+        msg.style.color = "#f87171";
+      }
+
+      document.getElementById('pontos').innerText = pontos;
+      setTimeout(novaRodada, 3000);
+    }
+
+    novaRodada();
+  </script>
+</body>
+</html>
